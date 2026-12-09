@@ -54,6 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.awt.ComposeDialog
 import androidx.compose.ui.window.DialogWindow
+import com.puretv.twitch.desktop.platform.HostOs
 import com.puretv.twitch.desktop.platform.WindowsNative
 import com.puretv.twitch.desktop.ui.theme.PureTvMotion
 import com.puretv.twitch.desktop.ui.theme.PureTvTheme
@@ -90,12 +91,18 @@ object VideoOverlay {
 
     /**
      * Whether the desktop [window] is on can blend a see-through window over the video:
-     * Windows (DWM), macOS, and Linux under a compositor (GNOME, KDE, any Wayland session).
+     * Windows (DWM) and Linux under a compositor (GNOME, KDE, any Wayland session).
      * A bare X11 server reports no per-pixel translucency, and there the bars stay beside
      * the video as before rather than float as a black box. The mini player's glass relies
      * on the same capability. `-Dpuretv.videoOverlay=false` turns it off everywhere.
+     *
+     * Off on macOS: showing the see-through window can deadlock the app. Skiko builds the
+     * window's Metal layer on the AWT thread and sets the NSWindow's shadow there, which
+     * waits for the AppKit main thread. Meanwhile the main thread handles the window's
+     * accessibility focus change, which calls back into Java and waits for the AWT thread.
+     * The picture never appears and the whole app stops responding.
      */
-    fun supportedOn(window: Window): Boolean = !turnedOff && runCatching {
+    fun supportedOn(window: Window): Boolean = !turnedOff && HostOs.current != HostOs.MACOS && runCatching {
         val device = window.graphicsConfiguration?.device
             ?: GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice
         device.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)
