@@ -338,6 +338,10 @@ data class AppSettings(
     // 7TV name paints (Windows only for now)
     // Draw chatters' 7TV name paints (gradient names) in chat.
     val showSevenTvPaints: Boolean = true,
+    /** Keep a moderator-removed message readable (struck through) instead of "<message deleted>". */
+    val showDeletedMessages: Boolean = false,
+    /** Seconds live chat is held back to line up with the stream's delay; 0 is off. */
+    val chatDelaySeconds: Int = 0,
 
     // Audio normalizer (Wave 4): evens out loud and quiet audio with the shared
     // curve in `audio.AudioNormalizerProfile`. Off by default because it changes

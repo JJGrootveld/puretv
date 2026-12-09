@@ -22,8 +22,6 @@ import com.puretv.twitch.desktop.ui.MiniPlayerGeometry
 import com.puretv.twitch.desktop.ui.MiniRect
 import com.puretv.twitch.desktop.ui.MinimizeAction
 import com.puretv.twitch.desktop.ui.PopoutLayout
-import com.puretv.twitch.desktop.update.UpdateManager
-import com.puretv.twitch.desktop.update.UpdateState
 import java.awt.SystemTray
 import com.puretv.twitch.desktop.ui.WindowBoundsGate
 import java.awt.event.ComponentAdapter
@@ -261,11 +259,10 @@ fun main(args: Array<String>) {
         // window is hidden (so the saved normal bounds are replayed while it is out of sight).
         // Hiding needs a tray icon that is really there and no update downloading: otherwise
         // it stays a taskbar minimize, so the app never hides with no way back.
-        val updateManager = koinApp.koin.get<UpdateManager>()
         LaunchedEffect(Unit) {
             snapshotFlow { windowState.isMinimized }.collect { minimized ->
                 if (!minimized) return@collect
-                val updating = updateManager.state.value is UpdateState.Downloading
+                val updating = false // no in-app updater in this build
                 val trayChosen = settingsStore.settings.value.minimizeToTray
                 if (registry.minimizeAction(WindowRegistry.PRIMARY_ID, windowVisible, trayIconPresent(), updating, trayChosen) != MinimizeAction.HIDE_ALL) return@collect
                 windowState.isMinimized = false

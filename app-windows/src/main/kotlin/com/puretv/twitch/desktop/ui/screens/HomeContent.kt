@@ -112,7 +112,7 @@ import org.koin.core.Koin
 @Composable
 fun HomeContent(
     koin: Koin,
-    onOpenChannel: (String) -> Unit,
+    onOpenChannel: (String, Boolean) -> Unit,
     onResumeVod: (VodLaunch) -> Unit,
     onOpenCategory: (gameId: String, gameName: String) -> Unit,
     onOpenBrowse: () -> Unit,
@@ -168,7 +168,7 @@ fun HomeContent(
                                 follow = follow,
                                 onWatch = {
                                     flipOrigin.record(emptyList()) // flips use the live follows
-                                    onOpenChannel(shown.login)
+                                    onOpenChannel(shown.login, true)
                                 },
                             )
                         }
@@ -219,7 +219,7 @@ fun HomeContent(
                                         title = ch.title,
                                         onClick = {
                                             flipOrigin.record(emptyList()) // flips use the live follows
-                                            onOpenChannel(ch.login)
+                                            onOpenChannel(ch.login, ch.isLive)
                                         },
                                         modifier = Modifier
                                             .animateItem(PureTvMotion.itemFadeIn(), PureTvMotion.itemPlacement(), PureTvMotion.itemFadeOut())
@@ -278,7 +278,7 @@ fun HomeContent(
                             onClick = {
                                 // PageUp/PageDown in the player flip through this row.
                                 flipOrigin.record(state.topStreams.map { it.userLogin })
-                                onOpenChannel(stream.userLogin)
+                                onOpenChannel(stream.userLogin, true)
                             },
                             // staggerIn owns the entrance; the item's own fade-in would fade it twice.
                             modifier = Modifier.animateItem(fadeInSpec = null, placementSpec = PureTvMotion.itemPlacement(), fadeOutSpec = PureTvMotion.itemFadeOut())

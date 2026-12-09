@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,6 +48,9 @@ fun PlayerSettingsMenu(
     // Live streams only (the Z key cycles the same presets): the sleep timer's minutes, 0 for Off.
     sleepMinutes: Int? = null,
     onSleepSelected: (Int) -> Unit = {},
+    // Live streams only: seconds live chat is held back to match the stream's delay, 0 for Off.
+    chatDelaySeconds: Int? = null,
+    onChatDelayChange: (Int) -> Unit = {},
     // NVIDIA RTX Video: null hides the section (no RTX card, or a player that can't use it).
     rtx: RtxMenuState? = null,
     // The engine running now differs from [backend]; with [onRestart] the menu offers to
@@ -124,6 +128,28 @@ fun PlayerSettingsMenu(
             PlayerMenuSection("Sleep timer") {
                 SegmentedControl(SleepTimer.PRESETS_MINUTES, sleepMinutes, { SleepTimerText.preset(it) }, onSleepSelected)
                 Text("Stops playback when the time is up. Press Z to cycle.", style = MaterialTheme.typography.bodySmall, color = c.onSurfaceVariant)
+            }
+        }
+        if (chatDelaySeconds != null) {
+            PlayerMenuSection("Chat delay") {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    ExpressiveSlider(
+                        value = chatDelaySeconds / 20f,
+                        onValueChange = { onChatDelayChange((it * 20f).roundToInt().coerceIn(0, 20)) },
+                        modifier = Modifier.widthIn(max = 420.dp).weight(1f),
+                    )
+                    Text(
+                        if (chatDelaySeconds == 0) "Off" else "${chatDelaySeconds}s",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = c.onSurface,
+                        modifier = Modifier.widthIn(min = 36.dp),
+                    )
+                }
+                Text(
+                    "Holds chat back so it lines up with the video. Drag until chat matches what you see.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.onSurfaceVariant,
+                )
             }
         }
     }

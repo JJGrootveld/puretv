@@ -65,7 +65,7 @@ import com.puretv.twitch.desktop.ui.theme.PureTvType
 private enum class FollowingLayout(val label: String) { GRID("Grid"), LIST("List") }
 
 @Composable
-fun FollowingContent(viewModel: FollowedRailViewModel, onOpenChannel: (String) -> Unit, onSignIn: () -> Unit) {
+fun FollowingContent(viewModel: FollowedRailViewModel, onOpenChannel: (String, Boolean) -> Unit, onSignIn: () -> Unit) {
     val state by viewModel.state.collectAsState()
     var layout by remember { mutableStateOf(FollowingLayout.GRID) }
 
@@ -145,7 +145,7 @@ fun FollowingContent(viewModel: FollowedRailViewModel, onOpenChannel: (String) -
                                     }
                                 }
                                 FollowingLayout.LIST -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    state.live.forEach { row -> LiveListRow(row, onClick = { onOpenChannel(row.login) }) }
+                                    state.live.forEach { row -> LiveListRow(row, onClick = { onOpenChannel(row.login, row.isLive) }) }
                                 }
                             }
                         }
@@ -264,12 +264,12 @@ private fun LiveSectionHeader(count: Int, layout: FollowingLayout, onLayoutChang
 
 /** One row of up to four grid cards; short rows pad out with weighted spacers so cards keep a stable width. */
 @Composable
-private fun LiveGridRow(rowItems: List<FollowRow>, onOpenChannel: (String) -> Unit) {
+private fun LiveGridRow(rowItems: List<FollowRow>, onOpenChannel: (String, Boolean) -> Unit) {
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         rowItems.forEach { row ->
             LiveFollowCard(
                 row,
-                onClick = { onOpenChannel(row.login) },
+                onClick = { onOpenChannel(row.login, row.isLive) },
                 modifier = Modifier.weight(1f).prewarmStreamOnHover(row.login, live = row.isLive).channelWindowMenu(row.login, row.isLive),
             )
         }
@@ -355,7 +355,7 @@ private fun LiveListRow(row: FollowRow, onClick: () -> Unit) {
 
 /** The single surfaceLow container holding every offline follow as a flat row list. */
 @Composable
-private fun OfflineList(rows: List<FollowRow>, onOpenChannel: (String) -> Unit) {
+private fun OfflineList(rows: List<FollowRow>, onOpenChannel: (String, Boolean) -> Unit) {
     val c = PureTvTheme.colors
     Column(
         modifier = Modifier
@@ -366,7 +366,7 @@ private fun OfflineList(rows: List<FollowRow>, onOpenChannel: (String) -> Unit) 
             // the gap smoothly rather than everything below it jumping up a row.
             .animateContentSize(PureTvMotion.resize()),
     ) {
-        rows.forEach { row -> key(row.login) { OfflineRow(row, onClick = { onOpenChannel(row.login) }) } }
+        rows.forEach { row -> key(row.login) { OfflineRow(row, onClick = { onOpenChannel(row.login, row.isLive) }) } }
     }
 }
 

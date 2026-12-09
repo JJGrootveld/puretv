@@ -200,6 +200,8 @@ class DesktopSettingsStore(
         // Missing from older files, which then load with it off: minimize goes to the taskbar.
         val minimizeToTray: Boolean = false,
         val showSevenTvPaints: Boolean = true,
+        val showDeletedMessages: Boolean = false,
+        val chatDelaySeconds: Int = 0,
         // Audio normalizer (Wave 4). Missing from older files, which then load with it off.
         val audioNormalizer: Boolean = false,
         // Its strength, by AudioLevelling.key. Missing from older files, which then load at
@@ -244,6 +246,8 @@ class DesktopSettingsStore(
         trayNoticeShown = trayNoticeShown,
         minimizeToTray = minimizeToTray,
         showSevenTvPaints = showSevenTvPaints,
+        showDeletedMessages = showDeletedMessages,
+        chatDelaySeconds = chatDelaySeconds,
         audioNormalizer = audioNormalizer,
         audioLevelling = AudioLevelling.parse(audioLevelling),
         browseSort = CategorySort.parse(browseSort),
@@ -283,6 +287,8 @@ class DesktopSettingsStore(
         trayNoticeShown = trayNoticeShown,
         minimizeToTray = minimizeToTray,
         showSevenTvPaints = showSevenTvPaints,
+        showDeletedMessages = showDeletedMessages,
+        chatDelaySeconds = chatDelaySeconds,
         audioNormalizer = audioNormalizer,
         audioLevelling = audioLevelling.key,
         browseSort = browseSort.key,

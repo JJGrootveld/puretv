@@ -36,7 +36,6 @@ import com.puretv.twitch.desktop.player.RtxVlcSupport
 import com.puretv.twitch.desktop.player.RtxVideoChoice
 import com.puretv.twitch.desktop.platform.RtxGpu
 import com.puretv.twitch.desktop.player.VlcPlayer
-import com.puretv.twitch.desktop.update.UpdateManager
 import com.puretv.twitch.core.follows.FollowStatus
 import com.puretv.twitch.core.follows.FollowedChannelsService
 import com.puretv.twitch.core.follows.FollowedChannelsSource
@@ -173,8 +172,6 @@ val desktopModule = module {
     single { WatchProgressStore() }
     // Locally-persisted viewer-count history for the channel stats panel - see ViewerHistoryStore.
     single { ViewerHistoryStore() }
-    // In-app auto-updater (GitHub Releases) - see UpdateManager.
-    single { UpdateManager() }
     // One Coil disk cache for the whole app: the image loader fills it with
     // avatars, thumbnails and emotes, and the animated-emote decoder reads from
     // it, so an emote already on disk is never downloaded again. Bounded so it
