@@ -25,6 +25,7 @@ import com.puretv.twitch.core.chat.localNoticeRow
 import com.puretv.twitch.core.emotes.UserEmoteRepository
 import com.puretv.twitch.core.emotes.ownTwitchEmotes
 import com.puretv.twitch.core.chat.ChatTimeline
+import com.puretv.twitch.core.model.ChatEvent
 import com.puretv.twitch.core.chat.ChatTimelineState
 import com.puretv.twitch.core.chat.TwitchChatClient
 import com.puretv.twitch.core.chat.applying
@@ -852,7 +853,33 @@ class StreamViewModel(
             // screen 30+ times. Core's ChatTimeline holds the chat rules every app
             // shares; rows are built here, outside the update lambda, which may run
             // more than once.
+            // Chat Delay (player menu): live lines wait in this queue until they are
+            // that many seconds old. The slider is read again while waiting, so moving
+            // it takes effect on lines already held. History, the viewer's own state and
+            // room modes are never held back.
+            val held = kotlinx.coroutines.channels.Channel<Pair<Long, List<ChatEvent>>>(kotlinx.coroutines.channels.Channel.UNLIMITED)
+            launch {
+                for ((arrivedAt, events) in held) {
+                    while (true) {
+                        val dueIn = arrivedAt + settingsStore.settings.value.chatDelaySeconds * 1000L - System.currentTimeMillis()
+                        if (dueIn <= 0) break
+                        delay(minOf(dueIn, 250L))
+                    }
+                    applyChatEvents(events)
+                }
+            }
             chatClient.events.batchedEvery().collect { batch ->
+                val (now, later) = batch.partition {
+                    it is ChatEvent.History || it is ChatEvent.SelfState || it is ChatEvent.RoomState || it is ChatEvent.ConnectionState
+                }
+                if (now.isNotEmpty()) applyChatEvents(now)
+                if (later.isNotEmpty()) held.send(System.currentTimeMillis() to later)
+            }
+        }
+    }
+
+    /** [batch] through the chat rules into the screen state. */
+    private fun applyChatEvents(batch: List<ChatEvent>) {
                 val changes = chatTimeline.changesFor(
                     batch,
                     onSelfState = { self ->
@@ -870,8 +897,6 @@ class StreamViewModel(
                     decorate = { it.copy(parsedParts = applyThirdPartyEmotes(it.parsedParts, emoteIndex)) },
                 )
                 if (changes.isNotEmpty()) _state.update { it.withChat(changes) }
-            }
-        }
     }
 
     /** [changes] applied to the chat rows, mentions and room modes (see [applying]). */
@@ -910,6 +935,9 @@ class StreamViewModel(
 
     /** Live-apply the scaler to the running player AND persist it. The whole point:
      *  it changes the picture mid-stream, not just on restart. */
+    fun setChatDelay(seconds: Int) =
+        settingsStore.updateSettings { it.copy(chatDelaySeconds = seconds.coerceIn(0, 20)) }
+
     fun setUpscaling(mode: UpscalingMode) {
         vlcPlayer.setUpscaling(mode)
         settingsStore.updateSettings { it.copy(upscalingMode = mode) }

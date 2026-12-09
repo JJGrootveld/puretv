@@ -11,6 +11,7 @@ data class ChatAppearance(
     val showTimestamps: Boolean = false,
     val showBadges: Boolean = true,
     val compact: Boolean = false,
+    val showDeleted: Boolean = false,
 )
 
 val LocalChatAppearance = staticCompositionLocalOf { ChatAppearance() }

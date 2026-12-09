@@ -82,7 +82,7 @@ fun CategoryContent(
     koin: Koin,
     gameId: String,
     gameName: String,
-    onOpenChannel: (String) -> Unit,
+    onOpenChannel: (String, Boolean) -> Unit,
     onBack: () -> Unit,
 ) {
     val viewModel = rememberDesktopViewModel(gameId) {
@@ -146,7 +146,7 @@ fun CategoryContent(
                     onClick = {
                         // PageUp/PageDown in the player flip through this category.
                         flipOrigin.record(state.streams.map { it.userLogin })
-                        onOpenChannel(stream.userLogin)
+                        onOpenChannel(stream.userLogin, true)
                     },
                 )
             }

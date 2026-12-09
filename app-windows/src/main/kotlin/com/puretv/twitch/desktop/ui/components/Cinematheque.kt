@@ -53,6 +53,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -567,7 +568,8 @@ fun ChatMessageRow(
             )
         }
 
-        if (message.deleted) {
+        val revealDeleted = message.deleted && LocalChatAppearance.current.showDeleted
+        if (message.deleted && !revealDeleted) {
             // Moderator removed this message (timeout/ban/delete). Tombstone it
             // instead of dropping the row so the thread stays readable.
             Text(
@@ -580,7 +582,12 @@ fun ChatMessageRow(
             val parts = message.parsedParts.ifEmpty { listOf(MessagePart.Text(message.message)) }
             parts.forEach { part ->
                 when (part) {
-                    is MessagePart.Text -> Text(part.content, color = c.onSurface, style = MaterialTheme.typography.bodyLarge)
+                    is MessagePart.Text -> Text(
+                        part.content,
+                        color = if (revealDeleted) c.onSurfaceVariant else c.onSurface,
+                        style = MaterialTheme.typography.bodyLarge,
+                        textDecoration = if (revealDeleted) TextDecoration.LineThrough else null,
+                    )
                     is MessagePart.TwitchEmote -> StackedEmote(
                         "https://static-cdn.jtvnw.net/emoticons/v2/${part.id}/default/dark/2.0",
                         part.name,

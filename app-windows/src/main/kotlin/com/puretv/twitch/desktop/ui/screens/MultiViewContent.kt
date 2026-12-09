@@ -514,6 +514,7 @@ private fun MultiChatColumn(
                     showTimestamps = appSettings.chatTimestamps,
                     showBadges = appSettings.showBadges,
                     compact = appSettings.compactMode,
+                    showDeleted = appSettings.showDeletedMessages,
                 ),
             ) {
                 ChatScale(ChatTextSize.from(appSettings.chatFontSize).scale) {

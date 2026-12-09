@@ -57,7 +57,7 @@ import com.puretv.twitch.desktop.ui.theme.PureTvType
 fun FollowedRail(
     state: FollowedRailState,
     onToggleOffline: () -> Unit,
-    onOpenChannel: (String) -> Unit,
+    onOpenChannel: (String, Boolean) -> Unit,
     onSignIn: () -> Unit,
     modifier: Modifier = Modifier,
     alertLogins: Set<String> = emptySet(),
@@ -67,7 +67,7 @@ fun FollowedRail(
     fun RailEntry(row: FollowRow) {
         val alerts = row.login.lowercase() in alertLogins
         if (onToggleAlerts == null) {
-            FollowRowItem(row, alerts, onClick = { onOpenChannel(row.login) })
+            FollowRowItem(row, alerts, onClick = { onOpenChannel(row.login, row.isLive) })
             return
         }
         ContextMenuArea(
@@ -75,7 +75,7 @@ fun FollowedRail(
                 listOf(ContextMenuItem(if (alerts) "Turn off go-live alerts" else "Tell me when they go live") { onToggleAlerts(row.login) })
             },
         ) {
-            FollowRowItem(row, alerts, onClick = { onOpenChannel(row.login) })
+            FollowRowItem(row, alerts, onClick = { onOpenChannel(row.login, row.isLive) })
         }
     }
     val c = PureTvTheme.colors

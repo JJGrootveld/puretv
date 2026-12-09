@@ -21,6 +21,7 @@ import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.ui.graphics.graphicsLayer
 import com.puretv.twitch.desktop.ui.components.AnimatedReveal
+import com.puretv.twitch.desktop.AppBuildConfig
 import com.puretv.twitch.desktop.ui.theme.PureTvMotion
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -86,18 +87,12 @@ import com.puretv.twitch.desktop.ui.theme.PureTvType
 import com.puretv.twitch.desktop.ui.theme.ShapeIntensity
 import com.puretv.twitch.desktop.ui.theme.ThemeVariant
 import com.puretv.twitch.desktop.ui.theme.themeColors
-import com.puretv.twitch.desktop.update.UpdateInfo
-import com.puretv.twitch.desktop.update.UpdateManager
-import com.puretv.twitch.desktop.update.UpdateState
-import com.puretv.twitch.desktop.update.resolveReleaseUrl
 import org.koin.core.Koin
 
 @Composable
 fun SettingsContent(koin: Koin, onExit: () -> Unit) {
     val viewModel = rememberDesktopViewModel { koin.get<SettingsViewModel>() }
     val state by viewModel.state.collectAsState()
-    val updateManager = remember { koin.get<UpdateManager>() }
-    val updateState by updateManager.state.collectAsState()
     // The colour and shape pickers write straight to the store: they are pure
     // presentation settings with no ViewModel-side validation, same class of
     // write as SettingsViewModel's own setters underneath.
@@ -172,6 +167,8 @@ fun SettingsContent(koin: Koin, onExit: () -> Unit) {
             onCompact = { on -> settingsStore.updateSettings { it.copy(compactMode = on) } },
             showNamePaints = state.settings.showSevenTvPaints,
             onShowNamePaints = { on -> settingsStore.updateSettings { it.copy(showSevenTvPaints = on) } },
+            showDeleted = state.settings.showDeletedMessages,
+            onShowDeleted = { on -> settingsStore.updateSettings { it.copy(showDeletedMessages = on) } },
         )
         Spacer(Modifier.height(16.dp))
 
@@ -209,11 +206,11 @@ fun SettingsContent(koin: Koin, onExit: () -> Unit) {
 
         val clipboard = LocalClipboardManager.current
         AboutPanel(
-            version = updateManager.currentVersion,
+            version = AppBuildConfig.VERSION,
             onCopyDiagnostics = {
                 val report = Diagnostics.report(
                     listOf(
-                        "App" to "PureTV ${updateManager.currentVersion}, player ${state.settings.playbackBackend}, " +
+                        "App" to "PureTV ${AppBuildConfig.VERSION}, player ${state.settings.playbackBackend}, " +
                             "signed in: ${if (state.isLoggedIn) "yes" else "no"}",
                         "Stream proxy" to runCatching { koin.get<LocalStreamProxy>().diagnosticsSummary() }
                             .getOrDefault("(not started)"),
@@ -221,11 +218,6 @@ fun SettingsContent(koin: Koin, onExit: () -> Unit) {
                 )
                 clipboard.setText(AnnotatedString(report))
             },
-            updateState = updateState,
-            onCheckForUpdates = { updateManager.checkForUpdates(force = true) },
-            onDownloadAndInstall = { info -> updateManager.downloadAndInstall(info, onExit) },
-            onOpenDownloadPage = { url -> openInBrowser(url) },
-            canSelfInstall = updateManager.canSelfInstall,
         )
     }
 }
@@ -519,6 +511,8 @@ private fun ChatPanel(
     onCompact: (Boolean) -> Unit,
     showNamePaints: Boolean,
     onShowNamePaints: (Boolean) -> Unit,
+    showDeleted: Boolean,
+    onShowDeleted: (Boolean) -> Unit,
 ) {
     val c = PureTvTheme.colors
     ExpressivePanel {
@@ -554,6 +548,13 @@ private fun ChatPanel(
                 description = "Show the gradient names 7TV users pick for themselves.",
             ) {
                 ExpressiveSwitch(checked = showNamePaints, onCheckedChange = onShowNamePaints)
+            }
+            ExpressiveDivider(Modifier.padding(vertical = 24.dp))
+            SettingsRow(
+                label = "Show deleted messages",
+                description = "Keep messages that moderators removed readable, struck through, instead of \"<message deleted>\".",
+            ) {
+                ExpressiveSwitch(checked = showDeleted, onCheckedChange = onShowDeleted)
             }
         }
     }
@@ -749,11 +750,6 @@ private fun AccountPanel(isLoggedIn: Boolean, username: String?, onLogOut: () ->
 private fun AboutPanel(
     version: String,
     onCopyDiagnostics: () -> Unit,
-    updateState: UpdateState,
-    onCheckForUpdates: () -> Unit,
-    onDownloadAndInstall: (UpdateInfo) -> Unit,
-    onOpenDownloadPage: (String) -> Unit,
-    canSelfInstall: Boolean,
 ) {
     val c = PureTvTheme.colors
     ExpressivePanel {
@@ -767,13 +763,6 @@ private fun AboutPanel(
                 Column {
                     Text("PureTV for Twitch", style = MaterialTheme.typography.titleLarge, color = c.onSurface)
                     Text("v$version", style = PureTvType.data, color = c.onSurfaceVariant)
-                }
-                if (updateState is UpdateState.Idle) {
-                    ExpressiveButton(
-                        text = "Check for updates",
-                        onClick = onCheckForUpdates,
-                        style = ExpressiveButtonStyle.Outlined,
-                    )
                 }
             }
             Spacer(Modifier.height(20.dp))
@@ -797,52 +786,6 @@ private fun AboutPanel(
                     },
                     style = ExpressiveButtonStyle.Outlined,
                 )
-            }
-            when (updateState) {
-                is UpdateState.Idle -> Unit
-                is UpdateState.Available -> {
-                    Spacer(Modifier.height(20.dp))
-                    ExpressiveDivider()
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        "Update available: ${updateState.info.version}",
-                        style = PureTvType.data,
-                        color = c.primary,
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    ExpressiveButton(
-                        text = if (canSelfInstall) "Download and install ${updateState.info.version}" else "Open download page for ${updateState.info.version}",
-                        onClick = { onDownloadAndInstall(updateState.info) },
-                    )
-                }
-                is UpdateState.Downloading -> {
-                    Spacer(Modifier.height(20.dp))
-                    ExpressiveDivider()
-                    Spacer(Modifier.height(20.dp))
-                    Text(
-                        "Downloading update, ${(updateState.progress * 100).toInt()}%",
-                        style = PureTvType.data,
-                        color = c.onSurfaceVariant,
-                    )
-                }
-                is UpdateState.Error -> {
-                    Spacer(Modifier.height(20.dp))
-                    ExpressiveDivider()
-                    Spacer(Modifier.height(20.dp))
-                    Text("Update failed: ${updateState.message}", style = PureTvType.data, color = c.error)
-                    Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ExpressiveButton(
-                            text = "Open download page",
-                            onClick = { onOpenDownloadPage(updateState.releaseUrl ?: resolveReleaseUrl("")) },
-                        )
-                        ExpressiveButton(
-                            text = "Retry",
-                            onClick = onCheckForUpdates,
-                            style = ExpressiveButtonStyle.Outlined,
-                        )
-                    }
-                }
             }
         }
     }

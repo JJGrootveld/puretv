@@ -78,15 +78,12 @@ import com.puretv.twitch.desktop.ui.emotes.rememberEmoteClock
 import com.puretv.twitch.desktop.platform.WindowsNative
 import com.puretv.twitch.desktop.platform.openInBrowser
 import com.puretv.twitch.desktop.platform.SystemAnimations
-import com.puretv.twitch.desktop.update.UpdateManager
-import com.puretv.twitch.desktop.update.UpdateState
 import com.puretv.twitch.desktop.ui.components.ContextMenuHost
 import com.puretv.twitch.desktop.ui.components.ContextMenuPopup
 import com.puretv.twitch.desktop.ui.components.LocalContextMenuHost
 import com.puretv.twitch.desktop.ui.components.CountBadge
 import com.puretv.twitch.desktop.ui.components.ExpressiveIcons
 import com.puretv.twitch.desktop.ui.components.FollowedRail
-import com.puretv.twitch.desktop.ui.components.UpdateBanner
 import androidx.compose.ui.window.isTraySupported
 import com.puretv.twitch.desktop.ui.components.expressiveClickable
 import com.puretv.twitch.desktop.ui.screens.BrowseContent
@@ -142,7 +139,8 @@ internal sealed class Route {
     data object Top : Route()
     data class Category(val gameId: String, val gameName: String) : Route()
     data class Channel(val login: String) : Route()
-    data class Stream(val login: String) : Route()
+    /** [direct]: opened straight from a card, so Back returns to that screen, not the channel page. */
+    data class Stream(val login: String, val direct: Boolean = false) : Route()
     /** Several live channels at once, opened from [login]'s stream screen. */
     data class Multi(val login: String) : Route()
     data class Vod(val launch: VodLaunch) : Route()
@@ -221,11 +219,6 @@ fun App(
     val shell = rememberAppShellController(windowState, awtWindow)
     LaunchedEffect(shell) { snapshotFlow { windowState.placement }.collect { shell.onPlacementChanged(it) } }
 
-    val updateManager = remember { koin.get<UpdateManager>() }
-    val updateState by updateManager.state.collectAsState()
-    var updateDismissed by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { if (isPrimary) updateManager.checkForUpdates() }
-
     // The Windows animation-effects switch decides whether things move. Read at start and again
     // whenever the window regains focus, which is when someone who just flipped it comes back.
     val windowFocused = LocalWindowInfo.current.isWindowFocused
@@ -282,8 +275,15 @@ fun App(
             // Ctrl (Cmd on macOS) held while a card is clicked opens it in a new window instead of here.
             val windowInfo = LocalWindowInfo.current
             fun ctrlHeld() = ShortcutKey.isHeld(windowInfo.keyboardModifiers)
-            fun openChannel(login: String) {
-                if (ctrlHeld()) openInNewWindow(WindowDestination.Channel(login)) else route = Route.Channel(login)
+            // A live channel goes straight to its stream; an offline one has only the channel page to show.
+            fun openChannel(login: String, live: Boolean = false) {
+                val ctrl = ctrlHeld()
+                when {
+                    live && ctrl -> openInNewWindow(WindowDestination.Stream(login))
+                    live -> route = Route.Stream(login, direct = true)
+                    ctrl -> openInNewWindow(WindowDestination.Channel(login))
+                    else -> route = Route.Channel(login)
+                }
             }
             fun openCategory(gameId: String, gameName: String) {
                 if (ctrlHeld()) openInNewWindow(WindowDestination.Category(gameId, gameName)) else route = Route.Category(gameId, gameName)
@@ -425,17 +425,6 @@ fun App(
                             notice = windowNotice,
                             onNewWindow = { openInNewWindow(WindowDestination.Home) },
                         )
-                        UpdateBanner(
-                            state = if (updateDismissed) UpdateState.Idle else updateState,
-                            onUpdate = {
-                                val s = updateState
-                                if (s is UpdateState.Available) updateManager.downloadAndInstall(s.info, onQuit)
-                                else updateManager.checkForUpdates(force = true)
-                            },
-                            onOpenReleasePage = { url -> openInBrowser(url) },
-                            onDismiss = { updateDismissed = true },
-                            updateLabel = if (updateManager.canSelfInstall) "Update" else "Download",
-                        )
                     }
 
                     // Immersive playback drops the gutter so the video fills the window
@@ -473,9 +462,9 @@ fun App(
                                     destination = it
                                     route = Route.Top
                                 },
-                                onOpenChannel = { login ->
+                                onOpenChannel = { login, live ->
                                     flipOrigin.record(emptyList()) // the rail has no row to flip through
-                                    openChannel(login)
+                                    openChannel(login, live)
                                 },
                                 onResumeVod = { launch -> route = Route.Vod(launch) },
                                 onSignIn = {
@@ -510,13 +499,13 @@ fun App(
                                 is Route.Stream -> StreamContent(
                                     koin = koin,
                                     channelLogin = r.login,
-                                    onBack = { route = Route.Channel(r.login) },
+                                    onBack = { route = if (r.direct) Route.Top else Route.Channel(r.login) },
                                     onRequestSignIn = {
                                         destination = Destination.ACCOUNT
                                         route = Route.Top
                                     },
                                     // Channel flipping swaps the stream in place.
-                                    onFlip = { login -> route = Route.Stream(login) },
+                                    onFlip = { login -> route = Route.Stream(login, r.direct) },
                                     onOpenMultiView = {
                                         shell.exitImmersive()
                                         if (registry.claimMultiGrid(windowId)) {
@@ -559,14 +548,14 @@ fun App(
                                         koin = koin,
                                         gameId = r.gameId,
                                         gameName = r.gameName,
-                                        onOpenChannel = { login -> openChannel(login) },
+                                        onOpenChannel = { login, live -> openChannel(login, live) },
                                         onBack = { route = Route.Top },
                                     )
                                 }
                                 Route.Top -> RouteTransition(routeKey, direction) { when (destination) {
                                     Destination.HOME -> HomeContent(
                                         koin = koin,
-                                        onOpenChannel = { login -> openChannel(login) },
+                                        onOpenChannel = { login, live -> openChannel(login, live) },
                                         onResumeVod = { launch -> route = Route.Vod(launch) },
                                         onOpenCategory = { gameId, gameName -> openCategory(gameId, gameName) },
                                         onOpenBrowse = { destination = Destination.BROWSE },
@@ -574,18 +563,18 @@ fun App(
                                     )
                                     Destination.FOLLOWING -> FollowingContent(
                                         viewModel = railVm,
-                                        onOpenChannel = { login ->
+                                        onOpenChannel = { login, live ->
                                             flipOrigin.record(emptyList()) // flips use the live follows
-                                            openChannel(login)
+                                            openChannel(login, live)
                                         },
                                         onSignIn = { destination = Destination.ACCOUNT },
                                     )
                                     Destination.BROWSE -> BrowseContent(koin = koin, onOpenCategory = { gameId, gameName -> openCategory(gameId, gameName) })
                                     Destination.SEARCH -> SearchContent(
                                         koin = koin,
-                                        onOpenChannel = { login ->
+                                        onOpenChannel = { login, live ->
                                             flipOrigin.record(emptyList()) // search results are not a row to flip through
-                                            openChannel(login)
+                                            openChannel(login, live)
                                         },
                                         initialQuery = searchSeed,
                                         onOpenCategory = { gameId, gameName, query ->
@@ -897,7 +886,7 @@ private fun NavigationRail(
     onToggleExpanded: () -> Unit,
     selected: Destination,
     onSelect: (Destination) -> Unit,
-    onOpenChannel: (String) -> Unit,
+    onOpenChannel: (String, Boolean) -> Unit,
     onResumeVod: (VodLaunch) -> Unit,
     onSignIn: () -> Unit,
 ) {

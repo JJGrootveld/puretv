@@ -660,6 +660,8 @@ private fun StreamScreen(
                 onBackendSelected = viewModel::setPlaybackBackend,
                 sleepMinutes = sleep.ui.minutes,
                 onSleepSelected = sleep::set,
+                chatDelaySeconds = appSettings.chatDelaySeconds,
+                onChatDelayChange = viewModel::setChatDelay,
                 rtx = if (vlcPlayer.supportsRtxVideo) RtxMenuState(
                     status = rtxStatus,
                     superResolution = appSettings.rtxSuperResolution,
@@ -863,6 +865,7 @@ private fun StreamScreen(
                                 showTimestamps = appSettings.chatTimestamps,
                                 showBadges = appSettings.showBadges,
                                 compact = appSettings.compactMode,
+                                showDeleted = appSettings.showDeletedMessages,
                             ),
                         ) {
                             ChatScale(ChatTextSize.from(appSettings.chatFontSize).scale) {
